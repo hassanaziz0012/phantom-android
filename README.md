@@ -4,8 +4,6 @@ The phone companion to [phantom](https://github.com/hassanaziz0012/phantom-edito
 
 Kotlin, Jetpack Compose, Material 3 Expressive. Android 13 or newer.
 
-> Early days: the foundation (sign-in, sync, offline edits, updates) is in, and the screens are being built on top of it.
-
 ## How it works
 
 - **No server.** The phone talks to Google Sheets directly, with your own Google account.

@@ -189,7 +189,8 @@ $notes
   trap - EXIT
   git tag "v$new_name"
   say "pushing $branch and v$new_name"
-  git push -q origin "$branch" "v$new_name" || die "push failed after tagging: fix the remote, then run: git push origin $branch v$new_name && gh release create v$new_name <apk> (the local tag v$new_name and version commit are kept)"
+  # Both or neither: a tag without its commit would block the next try at this version.
+  git push -q --atomic origin "$branch" "v$new_name" || die "push failed after tagging: fix the remote, then run: git push --atomic origin $branch v$new_name && gh release create v$new_name <apk> (the local tag v$new_name and version commit are kept)"
   if [ $ci = 1 ]; then
     say "pushed v$new_name: the Release workflow on GitHub builds, signs and publishes phantom-$new_name.apk"
     say "done: $new_name"
