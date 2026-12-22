@@ -46,6 +46,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.MutableStateFlow
 import me.hassandev.phantom.container
+import me.hassandev.phantom.sync.NewItemKind
 import me.hassandev.phantom.ui.calendar.calendarGraph
 import me.hassandev.phantom.ui.components.ToastHost
 import me.hassandev.phantom.ui.home.HomeRoute
@@ -68,11 +69,11 @@ import me.hassandev.phantom.ui.written.writtenGraph
 class Nav(private val controller: NavHostController) {
     fun back() { controller.popBackStack() }
     fun open(route: Any) = controller.navigate(route) { launchSingleTop = true }
-    /** Switches to one of the bottom bar's destinations, keeping the state of the one it leaves. */
-    fun tab(route: Any) = controller.navigate(route) {
+    /** Switches to one of the bottom bar's destinations, keeping the state of the one it leaves. [restore] also brings back its own. */
+    fun tab(route: Any, restore: Boolean = true) = controller.navigate(route) {
         popUpTo(controller.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
-        restoreState = true
+        restoreState = restore
     }
 }
 
@@ -86,16 +87,16 @@ private val tabs = listOf(
     Tab(WrittenRoute, "Written", Icons.Filled.EditNote, Icons.Outlined.EditNote),
 )
 
-/** Setup until there's an account and a sheet, then the app. [sharedText] is text shared from another app. */
+/** Setup until there's an account and a sheet, then the app. [sharedText] is text shared from another app, [tapped] a notification's subject. */
 @Composable
-fun PhantomNav(sharedText: MutableStateFlow<String?>) {
+fun PhantomNav(sharedText: MutableStateFlow<String?>, tapped: MutableStateFlow<NewItemKind?>) {
     val container = LocalContext.current.container
     val settings by container.settings.flow.collectAsStateWithLifecycle(null)
     Surface(Modifier.fillMaxSize()) {
         // Null for the moment it takes to load, so Setup doesn't flash.
         Crossfade(settings?.isSetUp, label = "setup") { ready ->
             when (ready) {
-                true -> Shell(sharedText)
+                true -> Shell(sharedText, tapped)
                 false -> SetupScreen()
                 null -> Unit
             }
@@ -104,7 +105,7 @@ fun PhantomNav(sharedText: MutableStateFlow<String?>) {
 }
 
 @Composable
-private fun Shell(sharedText: MutableStateFlow<String?>) {
+private fun Shell(sharedText: MutableStateFlow<String?>, tapped: MutableStateFlow<NewItemKind?>) {
     val container = LocalContext.current.container
     val repo = container.repository
     val controller = rememberNavController()
@@ -120,6 +121,14 @@ private fun Shell(sharedText: MutableStateFlow<String?>) {
         if (destination == null) return@LaunchedEffect
         sharedText.value = null
         nav.open(AddIdeaRoute(text))
+    }
+    val subject by tapped.collectAsStateWithLifecycle()
+    LaunchedEffect(subject, destination == null) {
+        val kind = subject ?: return@LaunchedEffect
+        if (destination == null) return@LaunchedEffect
+        tapped.value = null
+        // The tab itself, not whatever was last open in it.
+        nav.tab(if (kind == NewItemKind.Ideas) IdeasRoute else ShortsRoute, restore = false)
     }
 
     Scaffold(

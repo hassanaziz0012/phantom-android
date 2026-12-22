@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Sync
@@ -21,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,6 +51,7 @@ import me.hassandev.phantom.data.SyncStatus
 import me.hassandev.phantom.ui.Nav
 import me.hassandev.phantom.ui.components.ScreenScaffold
 import me.hassandev.phantom.ui.components.SectionHeader
+import me.hassandev.phantom.ui.home.rememberNotifyChoice
 import me.hassandev.phantom.update.UpdateState
 
 private enum class Leaving { Sheet, Account }
@@ -58,6 +66,7 @@ fun SettingsScreen(nav: Nav, repo: PhantomRepository) {
     val waiting by repo.pendingCount.collectAsStateWithLifecycle(0)
     val conflicts by repo.conflicts.collectAsStateWithLifecycle(emptyList())
     val update by container.updater.state.collectAsStateWithLifecycle()
+    val notify = rememberNotifyChoice(insist = true)
     var leaving by rememberSaveable { mutableStateOf<Leaving?>(null) }
 
     ScreenScaffold("Settings", onBack = nav::back) { padding ->
@@ -77,6 +86,7 @@ fun SettingsScreen(nav: Nav, repo: PhantomRepository) {
             }
             SectionHeader("App", Modifier.padding(top = 16.dp))
             Rows(
+                Row(Icons.Outlined.Notifications, "New ideas and Shorts", "Notify me", checked = notify.on) { notify.set(!notify.on) },
                 Row(Icons.Outlined.SystemUpdate, "Check for updates", updateText(update, container.updater.currentVersion)) {
                     if (update is UpdateState.ReadyToInstall) container.updater.update() else container.updater.check()
                 },
@@ -118,7 +128,7 @@ fun SettingsScreen(nav: Nav, repo: PhantomRepository) {
     }
 }
 
-private class Row(val icon: ImageVector, val title: String, val text: String?, val onClick: () -> Unit)
+private class Row(val icon: ImageVector, val title: String, val text: String?, val checked: Boolean? = null, val onClick: () -> Unit)
 
 @Composable
 private fun Rows(vararg rows: Row) = Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
@@ -128,15 +138,18 @@ private fun Rows(vararg rows: Row) = Column(verticalArrangement = Arrangement.sp
             shapes = ListItemDefaults.segmentedShapes(i, rows.size),
             colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             leadingContent = { Icon(row.icon, null) },
+            modifier = if (row.checked == null) Modifier else Modifier.semantics { role = Role.Switch; toggleableState = ToggleableState(row.checked) },
+            trailingContent = row.checked?.let { { Switch(it, null) } },
             supportingContent = row.text?.let { { Text(it) } },
         ) { Text(row.title) }
     }
 }
 
+/** The time in it refreshes whenever [now] changes. */
 @Composable
-private fun syncText(status: SyncStatus, waiting: Int): String {
+internal fun syncText(status: SyncStatus, waiting: Int, now: Any? = null): String {
     val last = status.lastSyncAt
-    val time = remember(last, status.syncing) { last?.let {
+    val time = remember(last, status.syncing, now) { last?.let {
             val now = System.currentTimeMillis()
             if (now - it < DateUtils.MINUTE_IN_MILLIS) "just now" else DateUtils.getRelativeTimeSpanString(it, now, DateUtils.MINUTE_IN_MILLIS)
         }

@@ -25,6 +25,8 @@ data class AppSettings(
     val lastUpdateCheckAt: Long = 0,
     /** The last version the user got a notification about, so each one notifies once. */
     val notifiedVersion: String? = null,
+    /** Notifications about new ideas and Shorts. Null until the user has said yes or no. */
+    val notifyNew: Boolean? = null,
 ) {
     /** False shows Setup. */
     val isSetUp: Boolean get() = sampleData || (signedIn && sheetId != null)
@@ -40,6 +42,7 @@ class SettingsStore(private val context: Context) {
         val lastSyncAt = longPreferencesKey("last_sync_at")
         val lastUpdateCheckAt = longPreferencesKey("last_update_check_at")
         val notifiedVersion = stringPreferencesKey("notified_version")
+        val notifyNew = booleanPreferencesKey("notify_new")
     }
 
     val flow: Flow<AppSettings> = context.store.data.map { it.toSettings() }
@@ -56,6 +59,7 @@ class SettingsStore(private val context: Context) {
             p.setOrRemove(Key.lastSyncAt, s.lastSyncAt)
             p[Key.lastUpdateCheckAt] = s.lastUpdateCheckAt
             p.setOrRemove(Key.notifiedVersion, s.notifiedVersion)
+            p.setOrRemove(Key.notifyNew, s.notifyNew)
         }
     }
 
@@ -72,5 +76,6 @@ class SettingsStore(private val context: Context) {
         lastSyncAt = this[Key.lastSyncAt],
         lastUpdateCheckAt = this[Key.lastUpdateCheckAt] ?: 0,
         notifiedVersion = this[Key.notifiedVersion],
+        notifyNew = this[Key.notifyNew],
     )
 }

@@ -19,7 +19,10 @@ import me.hassandev.phantom.data.edit.EditPlan
 import me.hassandev.phantom.data.edit.EditQueue
 import me.hassandev.phantom.data.edit.planAppend
 import me.hassandev.phantom.data.edit.planEdit
+import me.hassandev.phantom.data.model.Col
 import me.hassandev.phantom.data.model.SheetTab
+import me.hassandev.phantom.data.model.ShortStatus
+import me.hassandev.phantom.data.model.byLabel
 import me.hassandev.phantom.data.sheet.AuthRequiredException
 import me.hassandev.phantom.data.sheet.Cells
 import me.hassandev.phantom.data.sheet.SheetFormatException
@@ -37,8 +40,11 @@ enum class SyncResult {
     Blocked,
 }
 
-/** What a sync did. [added] has the ids of rows new since the last one (empty for a tab's first sync). */
-data class SyncReport(val result: SyncResult, val added: Map<SheetTab, List<Long>> = emptyMap())
+/**
+ * What a sync did, compared with the one before (so both lists are empty on the first). [added] has the
+ * ids of new rows. [rendered] has the Shorts, in new or known rows, whose status became Rendered.
+ */
+data class SyncReport(val result: SyncResult, val added: Map<SheetTab, List<Long>> = emptyMap(), val rendered: List<Long> = emptyList())
 
 /**
  * The only code that reads or writes the sheet. One thing happens at a time: a read can't overwrite
@@ -58,7 +64,7 @@ class SheetSync(
     /** Sends the waiting edits, then reads every tab. */
     suspend fun sync(): SyncReport = run { id ->
         sendAll(id)
-        SyncReport(SyncResult.Ok, readAll(id))
+        readAll(id)
     }
 
     /** Only sends the waiting edits. */
@@ -135,11 +141,14 @@ class SheetSync(
         }
     }
 
-    private suspend fun readAll(sheetId: String): Map<SheetTab, List<Long>> {
+    private suspend fun readAll(sheetId: String): SyncReport {
+        // Not "the tab was empty": an Ideas tab the user has just cleared is where new ideas matter most.
+        val first = settings.get().lastSyncAt == null
         val titles = api.info(sheetId).tabs.toSet()
         val grids = api.read(sheetId, SheetTab.entries.map { it.title }.filter { it in titles })
         val problems = LinkedHashMap<SheetTab, String>()
         val added = LinkedHashMap<SheetTab, List<Long>>()
+        var rendered = emptyList<Long>()
         for (tab in SheetTab.entries) {
             val grid = grids[tab.title]
             if (grid == null) {
@@ -148,7 +157,10 @@ class SheetSync(
             }
             try {
                 // A tab without even headers is one phantom hasn't filled yet.
-                added[tab] = store(tab, if (grid.isEmpty()) emptyList() else SheetTable.parse(tab, grid).rows.map { it.cells })
+                val news = store(tab, if (grid.isEmpty()) emptyList() else SheetTable.parse(tab, grid).rows.map { it.cells })
+                if (first) continue
+                if (news.added.isNotEmpty()) added[tab] = news.added
+                if (tab == SheetTab.Shorts) rendered = news.rendered
             } catch (e: SheetFormatException) {
                 problems[tab] = e.message!!
             }
@@ -156,17 +168,24 @@ class SheetSync(
         val time = now()
         settings.update { it.copy(lastSyncAt = time) }
         _status.update { it.copy(lastSyncAt = time, tabProblems = problems) }
-        return added.filterValues { it.isNotEmpty() }
+        return SyncReport(SyncResult.Ok, added, rendered)
     }
 
-    private suspend fun store(tab: SheetTab, rows: List<Cells>): List<Long> = db.transaction {
+    private suspend fun store(tab: SheetTab, rows: List<Cells>): News = db.transaction {
         val old = db.rows().all(tab)
         val new = reconcile(tab, old, rows)
-        if (new == old) return@transaction emptyList()
+        if (new == old) return@transaction News()
         db.rows().clear(tab)
         val ids = db.rows().insert(new)
-        if (old.isEmpty()) emptyList() else ids.filterIndexed { i, _ -> new[i].id == 0L }
+        val before = old.associateBy { it.id }
+        News(
+            added = ids.filterIndexed { i, _ -> new[i].id == 0L },
+            rendered = ids.filterIndexed { i, id -> new[i].isRendered && before[id]?.isRendered != true },
+        )
     }
+
+    private class News(val added: List<Long> = emptyList(), val rendered: List<Long> = emptyList())
+    private val RowEntity.isRendered get() = ShortStatus.entries.byLabel(cells[Col.STATUS].orEmpty()) == ShortStatus.Rendered
 }
 
 /** [rows] as cache rows, each keeping the id of the old row with the same key. Rows not seen before get id 0. */
