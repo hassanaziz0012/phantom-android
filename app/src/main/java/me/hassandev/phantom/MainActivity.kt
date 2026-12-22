@@ -34,6 +34,9 @@ class MainActivity : ComponentActivity() {
     private fun handle(intent: Intent) {
         if (intent.action != Intent.ACTION_SEND) return
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
-        if (!text.isNullOrEmpty()) sharedText.value = text
+        if (text.isNullOrEmpty()) return
+        // Browsers share a bare link, with the page's title as the subject.
+        val title = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
+        sharedText.value = if (title.isNotEmpty() && Regex("""https?://\S+""").matches(text)) "$title\n$text" else text
     }
 }
