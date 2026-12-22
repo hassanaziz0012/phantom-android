@@ -2,9 +2,11 @@ package me.hassandev.phantom
 
 import android.app.Application
 import android.content.Context
+import java.io.File
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import me.hassandev.phantom.auth.GoogleAuth
+import me.hassandev.phantom.data.AppSettings
 import me.hassandev.phantom.data.PhantomRepository
 import me.hassandev.phantom.data.SettingsStore
 import me.hassandev.phantom.data.SheetRepository
@@ -19,6 +21,7 @@ import me.hassandev.phantom.sync.SheetSync
 import me.hassandev.phantom.sync.SyncWorker
 import me.hassandev.phantom.ui.components.Toaster
 import me.hassandev.phantom.ui.shorts.video.ShortVideos
+import me.hassandev.phantom.ui.written.DraftStore
 import me.hassandev.phantom.update.UpdateWorker
 import me.hassandev.phantom.update.Updater
 
@@ -54,12 +57,20 @@ class AppContainer(private val app: Application) {
     val sheetSync = SheetSync(sheets, db, settings, queue)
     val repository: PhantomRepository =
         SheetRepository(db, queue, sheetSync, settings, scope, scheduleSend = { SendEditsWorker.schedule(app) })
+    /** Post text typed but not saved yet. */
+    val drafts by lazy { DraftStore(File(app.filesDir, "unsaved-posts.json")) }
 
     /** Forgets the account, the sheet and everything stored from it, including unsent edits. */
     suspend fun signOut() {
         auth.signOut()
         shortVideos.clear()
-        sheetSync.reset { it.copy(signedIn = false, account = null, sheetId = null, sheetTitle = null, sampleData = false) }
+        forgetSheet { it.copy(signedIn = false, account = null, sheetId = null, sheetTitle = null, sampleData = false) }
+    }
+
+    /** Forgets the sheet and everything stored from it, then applies [change] to the settings. */
+    suspend fun forgetSheet(change: (AppSettings) -> AppSettings) {
+        drafts.clear()
+        sheetSync.reset(change)
     }
 
     fun onForeground() {
