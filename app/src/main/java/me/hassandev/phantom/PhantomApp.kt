@@ -18,6 +18,7 @@ import me.hassandev.phantom.sync.SendEditsWorker
 import me.hassandev.phantom.sync.SheetSync
 import me.hassandev.phantom.sync.SyncWorker
 import me.hassandev.phantom.ui.components.Toaster
+import me.hassandev.phantom.ui.shorts.video.ShortVideos
 import me.hassandev.phantom.update.UpdateWorker
 import me.hassandev.phantom.update.Updater
 
@@ -45,6 +46,7 @@ class AppContainer(private val app: Application) {
     /** Also the token source for Drive downloads. */
     val auth = GoogleAuth(app, settings)
     private val google = HttpSheetsApi(auth)
+    val shortVideos = ShortVideos(app, auth, scope, isSample = { BuildConfig.DEBUG && settings.get().sampleData })
     val sheets: SheetsApi = if (BuildConfig.DEBUG) DebugSheetsApi(google, settings) else google
 
     private val db = AppDatabase.create(app)
@@ -56,6 +58,7 @@ class AppContainer(private val app: Application) {
     /** Forgets the account, the sheet and everything stored from it, including unsent edits. */
     suspend fun signOut() {
         auth.signOut()
+        shortVideos.clear()
         sheetSync.reset { it.copy(signedIn = false, account = null, sheetId = null, sheetTitle = null, sampleData = false) }
     }
 
