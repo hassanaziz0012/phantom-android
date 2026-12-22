@@ -86,7 +86,7 @@ fun SettingsScreen(nav: Nav, repo: PhantomRepository) {
             }
             SectionHeader("App", Modifier.padding(top = 16.dp))
             Rows(
-                Row(Icons.Outlined.Notifications, "New ideas and Shorts", "Notify me", checked = notify.on) { notify.set(!notify.on) },
+                Row(Icons.Outlined.Notifications, "Notifications", "New ideas and Shorts", checked = notify.on) { notify.set(!notify.on) },
                 Row(Icons.Outlined.SystemUpdate, "Check for updates", updateText(update, container.updater.currentVersion)) {
                     if (update is UpdateState.ReadyToInstall) container.updater.update() else container.updater.check()
                 },

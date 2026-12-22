@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -197,12 +198,17 @@ private fun MonthGrid(month: YearMonth, today: LocalDate, items: Map<LocalDate, 
     }
 }
 
-/** A filled cell has something on it: a bar for a long video, a dot for each Short. */
+/** A filled cell has something on it, in the colour its row below has: a bar for a long video, a dot for each Short. */
 @Composable
 private fun DayCell(day: LocalDate, inMonth: Boolean, isToday: Boolean, items: List<PublishItem>, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val videos = items.count { it.kind == PublishKind.Video }
     val shorts = items.size - videos
+    val (fill, content) = when {
+        videos > 0 -> c.primary to c.onPrimary
+        shorts > 0 -> c.tertiaryContainer to c.onTertiaryContainer
+        else -> Color.Transparent to if (isToday) c.primary else c.onSurfaceVariant
+    }
     val shape = MaterialTheme.shapes.medium
     val description = listOfNotNull(
         day.localized("EEEEMMMMd"),
@@ -216,9 +222,11 @@ private fun DayCell(day: LocalDate, inMonth: Boolean, isToday: Boolean, items: L
             .alpha(if (inMonth) 1f else 0.5f)
             .heightIn(min = 48.dp)
             .clip(shape)
-            .then(if (items.isEmpty()) Modifier else Modifier.background(c.secondaryContainer))
-            .then(if (isToday) Modifier.border(2.dp, c.primary, shape) else Modifier)
             .then(if (items.isEmpty()) Modifier else Modifier.clickable(onClick = onClick))
+            // Today's ring stands clear of the fill, so it shows on any colour.
+            .then(if (isToday) Modifier.border(2.dp, c.primary, shape).padding(4.dp) else Modifier)
+            .background(fill, if (isToday) MaterialTheme.shapes.small else shape)
+            .padding(vertical = 4.dp)
             .semantics(mergeDescendants = true) { contentDescription = description },
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -226,18 +234,18 @@ private fun DayCell(day: LocalDate, inMonth: Boolean, isToday: Boolean, items: L
         Text(
             "${day.dayOfMonth}", Modifier.clearAndSetSemantics {},
             style = if (isToday || items.isNotEmpty()) MaterialTheme.typography.bodyMediumEmphasized else MaterialTheme.typography.bodyMedium,
-            color = when { items.isNotEmpty() -> c.onSecondaryContainer; isToday -> c.primary; else -> c.onSurfaceVariant },
+            color = content,
         )
         Row(Modifier.height(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (videos > 0) Box(Modifier.size(16.dp, 6.dp).background(c.primary, CircleShape))
-            repeat(shorts.coerceAtMost(3)) { Box(Modifier.size(6.dp).background(c.tertiary, CircleShape)) }
+            if (videos > 0) Box(Modifier.size(16.dp, 6.dp).background(content, CircleShape))
+            repeat(shorts.coerceAtMost(3)) { Box(Modifier.size(6.dp).background(content, CircleShape)) }
         }
     }
 }
 
-/** Wide enough for the date at any font size, and the same on every row. */
+/** Wide enough for "19–24" at any font size (Android grows big sizes less, so it goes by the text's own), and the same on every row. */
 @Composable
-private fun dateColumn() = Modifier.width(with(LocalDensity.current) { 44.sp.toDp() })
+private fun dateColumn() = Modifier.width(with(LocalDensity.current) { 14.sp.toDp() * 3.3f })
 
 @Composable
 private fun DayRow(entry: AgendaEntry.Day, today: LocalDate, modifier: Modifier, onItem: (PublishItem) -> Unit) {
