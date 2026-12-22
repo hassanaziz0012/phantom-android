@@ -1,0 +1,73 @@
+# Tests every pull request and every push to master, and builds a release APK to download from the run.
+# The APK is signed with the release key from the PHANTOM_* repository secrets. Pull requests from
+# forks don't get secrets, so theirs is signed with a throwaway debug key.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Every push to master gets its APK; on a pull request only the newest commit matters.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon -Dorg.gradle.jvmargs=-Xmx3g
+
+      - name: Check the database schema
+        run: scripts/schema-guard.sh
+
+      - name: Write the signing config
+        env:
+          PHANTOM_KEYSTORE_BASE64: ${{ secrets.PHANTOM_KEYSTORE_BASE64 }}
+          PHANTOM_STORE_PASSWORD: ${{ secrets.PHANTOM_STORE_PASSWORD }}
+          PHANTOM_KEY_ALIAS: ${{ secrets.PHANTOM_KEY_ALIAS }}
+          PHANTOM_KEY_PASSWORD: ${{ secrets.PHANTOM_KEY_PASSWORD }}
+        run: scripts/ci-signing.sh
+
+      - name: Build the APK
+        run: ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs=-Xmx3g
+
+      - name: Remove the signing files
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/release.keystore"
+
+      - name: Name the APK
+        id: apk
+        run: |
+          version=$(sed -n 's/^ *versionName = "\([^"]*\)" *$/\1/p' app/build.gradle.kts)
+          name="phantom-$version-${GITHUB_SHA::7}"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/$name.apk"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)" verify --print-certs "$RUNNER_TEMP/$name.apk" | grep -E 'DN:|SHA-256'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: ${{ runner.temp }}/${{ steps.apk.outputs.name }}.apk
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-report
+          path: app/build/reports/tests
+          if-no-files-found: ignore

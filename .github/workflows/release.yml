@@ -1,0 +1,115 @@
+# Publishes a release, two ways:
+#   - the "Run workflow" button (or `gh workflow run release.yml -f bump=minor -f notes="..."`):
+#     runs scripts/release.sh here, which bumps the version, updates CHANGELOG.md, tests, builds,
+#     pushes the commit and tag, and publishes the APK. All in this run, because a tag pushed with
+#     the workflow's own token doesn't start another one.
+#   - a pushed tag v1.2.3, from `scripts/release.sh --publish --ci` on a machine without the key:
+#     builds that commit and publishes it.
+# `scripts/release.sh --publish` on a machine with the key publishes by itself; its tag's run finds
+# the release already there and stops.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to raise
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      notes:
+        description: "What's new (blank: the commit subjects since the last release)"
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Releases come from master
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::run this workflow on master"
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          # The notes default to the commits since the last tag.
+          fetch-depth: 0
+
+      - name: Skip if already released
+        id: existing
+        if: github.event_name == 'push'
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$GITHUB_REF_NAME is already released; nothing to do."
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.existing.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.existing.outputs.skip != 'true'
+
+      - name: Write the signing config
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          PHANTOM_KEYSTORE_BASE64: ${{ secrets.PHANTOM_KEYSTORE_BASE64 }}
+          PHANTOM_STORE_PASSWORD: ${{ secrets.PHANTOM_STORE_PASSWORD }}
+          PHANTOM_KEY_ALIAS: ${{ secrets.PHANTOM_KEY_ALIAS }}
+          PHANTOM_KEY_PASSWORD: ${{ secrets.PHANTOM_KEY_PASSWORD }}
+        run: scripts/ci-signing.sh --require
+
+      - name: Bump, build and publish
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          # Through the environment, so the text can't run as shell code.
+          BUMP: ${{ inputs.bump }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          scripts/release.sh --publish --no-install --bump "$BUMP" --notes "$NOTES"
+
+      - name: Build the tag
+        if: github.event_name == 'push' && steps.existing.outputs.skip != 'true'
+        run: |
+          name=$(sed -n 's/^ *versionName = "\([^"]*\)" *$/\1/p' app/build.gradle.kts)
+          [ "v$name" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME but versionName is $name"; exit 1; }
+          echo "VERSION=$name" >> "$GITHUB_ENV"
+          scripts/schema-guard.sh
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon -Dorg.gradle.jvmargs=-Xmx3g
+          scripts/check-cert.sh app/build/outputs/apk/release/app-release.apk "$GITHUB_REF_NAME"
+
+      - name: Publish the tag
+        if: github.event_name == 'push' && steps.existing.outputs.skip != 'true'
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::notice::$GITHUB_REF_NAME was released while this run built; not publishing again."
+            exit 0
+          fi
+          asset="phantom-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/$asset"
+          # The notes are this version's section of CHANGELOG.md, as release.sh wrote it.
+          notes=$(awk -v v="$VERSION" 'index($0, "## " v " ") == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md | sed '/./,$!d')
+          [ -n "$notes" ] || notes="- Small fixes and improvements."
+          printf '%s\n\n<!-- changelog-end -->\n\nInstall `%s` on a phone running Android 13 or newer. The APK is not from the Play Store, so Android or Play Protect may ask you to confirm the install.\n' "$notes" "$asset" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/$asset" --title "Phantom $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+
+      - name: Remove the signing files
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/release.keystore"
