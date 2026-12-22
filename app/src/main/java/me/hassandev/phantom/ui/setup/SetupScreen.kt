@@ -71,12 +71,12 @@ fun SetupScreen() {
     var checking by remember { mutableStateOf(false) }
     var linkError by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Saving closes this screen, so the notification question comes first. Any answer is fine.
+    // Saving closes this screen, so the notification question comes first. Without a yes, Home offers it again later.
     var save by remember { mutableStateOf<((AppSettings) -> AppSettings)?>(null) }
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val change = save ?: return@rememberLauncherForActivityResult
         container.scope.launch {
-            container.sheetSync.reset(change)
+            container.sheetSync.reset { s -> change(s).let { if (granted) it.copy(notifyNew = true) else it } }
             container.repository.refresh()
         }
     }
@@ -122,11 +122,13 @@ fun SetupScreen() {
         Step(1, "Sign in with Google", done = settings.signedIn) {
             if (settings.signedIn) {
                 Text(settings.account ?: "Signed in", style = MaterialTheme.typography.bodyMedium)
+                // The sheet may belong to another one, and Settings can't be reached from here.
+                TextButton(signIn::start, enabled = !signIn.busy) { Text("Use another account") }
             } else {
                 Text("Use the account that owns the sheet. Tick every box Google shows.", style = MaterialTheme.typography.bodyMedium)
                 BigButton("Sign in", signIn.busy, signIn::start)
-                ErrorText(signIn.error)
             }
+            ErrorText(signIn.error)
         }
         Step(2, "Connect the sheet", done = false) {
             Text("In Google Sheets, tap Share, then Copy link.", style = MaterialTheme.typography.bodyMedium)
