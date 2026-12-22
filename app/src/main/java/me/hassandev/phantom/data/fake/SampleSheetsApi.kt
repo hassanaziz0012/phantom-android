@@ -18,7 +18,7 @@ class SampleSheetsApi(private val latencyMs: Long = 0, grids: Map<SheetTab, List
     /** Throw from here to act out a failure. */
     var beforeCall: (String) -> Unit = {}
     val writes = mutableListOf<CellWrite>()
-    private var reads = 0
+    private var changed = false
 
     override suspend fun info(sheetId: String): SheetInfo {
         call("info")
@@ -27,9 +27,9 @@ class SampleSheetsApi(private val latencyMs: Long = 0, grids: Map<SheetTab, List
 
     override suspend fun read(sheetId: String, tabs: List<String>): Map<String, List<List<String>>> {
         call("read")
-        val answer = tabs.associateWith { name -> this.tabs.getValue(name).map { it.toList() } }
-        if (reads++ == 0) changeOnThePc()
-        return answer
+        // Only a check before a write reads the Ideas tab alone.
+        if (!changed && tabs == listOf(SheetTab.Ideas.title)) { changed = true; changeOnThePc() }
+        return tabs.associateWith { name -> this.tabs.getValue(name).map { it.toList() } }
     }
 
     override suspend fun write(sheetId: String, cells: List<CellWrite>) {

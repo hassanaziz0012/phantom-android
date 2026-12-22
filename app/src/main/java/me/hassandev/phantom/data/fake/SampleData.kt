@@ -4,7 +4,7 @@ import me.hassandev.phantom.data.model.SheetTab
 
 /** A made-up content calendar for previews, tests and debug builds. Nothing here is real. */
 object SampleData {
-    /** Its decision changes "on the PC" right after the first read, so deciding on it shows a conflict. */
+    /** Its decision changes "on the PC" just before the first idea edit is sent, so deciding on it shows a conflict. */
     const val CONFLICT_IDEA = "Sample conflict: this row changes on the PC while you look at it"
 
     fun grids(): Map<SheetTab, List<List<String>>> = mapOf(

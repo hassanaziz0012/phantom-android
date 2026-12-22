@@ -126,7 +126,7 @@ private fun Rows(vararg rows: Row) = Column(verticalArrangement = Arrangement.sp
         SegmentedListItem(
             onClick = row.onClick,
             shapes = ListItemDefaults.segmentedShapes(i, rows.size),
-            colors = ListItemDefaults.segmentedColors(),
+            colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             leadingContent = { Icon(row.icon, null) },
             supportingContent = row.text?.let { { Text(it) } },
         ) { Text(row.title) }
@@ -136,7 +136,11 @@ private fun Rows(vararg rows: Row) = Column(verticalArrangement = Arrangement.sp
 @Composable
 private fun syncText(status: SyncStatus, waiting: Int): String {
     val last = status.lastSyncAt
-    val time = remember(last, status.syncing) { last?.let { DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) } }
+    val time = remember(last, status.syncing) { last?.let {
+            val now = System.currentTimeMillis()
+            if (now - it < DateUtils.MINUTE_IN_MILLIS) "just now" else DateUtils.getRelativeTimeSpanString(it, now, DateUtils.MINUTE_IN_MILLIS)
+        }
+    }
     return when {
         status.syncing -> "Syncing…"
         status.error != null -> status.error
