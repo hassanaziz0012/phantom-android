@@ -41,7 +41,9 @@ fun findRow(table: SheetTable, key: Cells, prefer: Cells = emptyMap()): SheetRow
 
 /** Checks an edit against the sheet as it is now. Any mismatch stops the whole edit, so it's never half written. */
 fun planEdit(table: SheetTable, key: Cells, prefer: Cells, changes: List<CellChange>): EditPlan {
-    val row = findRow(table, key, prefer) ?: return EditPlan.Conflict(ConflictReason.RowGone)
+    // An edit of the key itself may have landed on an earlier try whose answer got lost: then the row has the new key.
+    val newKey = key + changes.filter { it.column in key }.associate { it.column to it.new }
+    val row = findRow(table, key, prefer) ?: findRow(table, newKey, prefer) ?: return EditPlan.Conflict(ConflictReason.RowGone)
     val current = changes.associate { it.column to row.cells[it.column].orEmpty() }
     changes.firstOrNull { table.columnIndex(it.column) == null }?.let {
         return EditPlan.Conflict(ConflictReason.Refused, current, "The ${table.tab.title} tab has no \"${it.column}\" column.")

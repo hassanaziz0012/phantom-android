@@ -109,7 +109,7 @@ fun SettingsScreen(nav: Nav, repo: PhantomRepository) {
                     // The app's scope: this screen goes away as soon as the settings change.
                     container.scope.launch {
                         if (what == Leaving.Account) container.signOut()
-                        else container.sheetSync.reset { it.copy(sheetId = null, sheetTitle = null, sampleData = false) }
+                        else container.forgetSheet { it.copy(sheetId = null, sheetTitle = null, sampleData = false) }
                     }
                 }) { Text(if (what == Leaving.Sheet) "Continue" else "Sign out") }
             },
