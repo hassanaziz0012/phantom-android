@@ -7,6 +7,11 @@ import kotlinx.coroutines.runBlocking
 import me.hassandev.phantom.data.fake.FakePhantomRepository
 import me.hassandev.phantom.data.fake.SampleData
 import me.hassandev.phantom.data.model.SheetTab
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -52,6 +57,19 @@ class PostEditorTest {
         assertFalse(again.save())
         assertEquals(listOf("Hello" to "Threads"), posts().drop(4).map { it.text to it.platform })
         assertEquals("", open(DraftStore.NEW).field.text.toString())
+    }
+
+    @Test fun aRotationInTheMiddleOfSavingStillSaves() = runBlocking<Unit> {
+        val post = posts().first()
+        val editor = open(post.id)
+        editor.type("Turned")
+        val screen = CoroutineScope(Job() + Dispatchers.Unconfined)
+        screen.launch { editor.save() }
+        screen.cancel()
+        settle()
+        assertTrue(editor.saved)
+        assertEquals("Turned", posts().first().text)
+        assertTrue(DraftStore(file).all.value.isEmpty())
     }
 
     @Test fun nothingIsKeptAfterDiscardingOrChangingBack() = runBlocking<Unit> {

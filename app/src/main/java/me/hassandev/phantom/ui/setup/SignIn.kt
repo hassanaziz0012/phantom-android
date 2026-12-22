@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import me.hassandev.phantom.auth.GoogleAuth
+import me.hassandev.phantom.auth.SignInException
 import me.hassandev.phantom.auth.SignInStep
 import me.hassandev.phantom.container
 
@@ -33,6 +34,8 @@ class SignIn(private val auth: GoogleAuth, private val scope: CoroutineScope, pr
     }
 
     internal fun answered(data: android.content.Intent?) = run {
+        // Google's own reader calls this an internal error, which would read as a connection problem.
+        if (data == null) throw SignInException("Sign-in was cancelled.")
         auth.finishSignIn(data)
         finished()
     }

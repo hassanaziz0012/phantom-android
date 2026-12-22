@@ -16,6 +16,11 @@ class SheetFormatException(message: String) : Exception(message)
 class SheetTable(val tab: SheetTab, val headers: List<String>, val rows: List<SheetRow>) {
     fun columnIndex(name: String): Int? = headers.indexOf(name).takeIf { it >= 0 }
 
+    /** Throws when a column that says what's decided is missing or renamed. */
+    fun requireStates(): SheetTable = apply {
+        tab.states.firstOrNull { columnIndex(it) == null }?.let { throw SheetFormatException("The ${tab.title} tab has no \"$it\" column.") }
+    }
+
     companion object {
         /** [grid] is the API's answer: row 1 is headers, and trailing empty cells and rows are missing. */
         fun parse(tab: SheetTab, grid: List<List<String>>): SheetTable {

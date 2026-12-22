@@ -71,8 +71,12 @@ object UrlConnectionTransport : HttpTransport {
             conn.setRequestProperty("Accept", "application/json")
             if (request.body != null) {
                 conn.doOutput = true
+                val body = request.body.toByteArray()
+                // Without a fixed length Android keeps the body and quietly sends it again when a connection
+                // breaks: an appended row that had landed would be there twice. The queue checks before it retries.
+                conn.setFixedLengthStreamingMode(body.size)
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                conn.outputStream.use { it.write(request.body.toByteArray()) }
+                conn.outputStream.use { it.write(body) }
             }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
@@ -136,13 +140,18 @@ class HttpSheetsApi(private val tokens: TokenSource, private val http: HttpTrans
             response = http.send(HttpRequest(method, url, tokens.token(), body?.toString()))
             if (response.code == 401) throw AuthRequiredException()
         }
-        if (response.code !in 200..299) throw SheetsHttpException(response.code, errorMessage(response))
+        if (response.code !in 200..299) throw SheetsHttpException(response.code, errorMessage(response, writing = method != "GET"))
         return runCatching { AppJson.parseToJsonElement(response.body).jsonObject }.getOrElse { throw IOException("Google's answer made no sense.", it) }
     }
 
-    private fun errorMessage(r: HttpResponse): String = when (r.code) {
-        403 -> if ("insufficient" in r.body.lowercase()) "Phantom wasn't allowed to use Google Sheets. Sign in again and tick every box."
-            else "This Google account can't edit the sheet, or the Sheets API is off."
+    private fun errorMessage(r: HttpResponse, writing: Boolean): String = when (r.code) {
+        403 -> when {
+            // "insufficientPermissions" also comes with a sheet that isn't shared, so go by the scopes.
+            "authentication scopes" in r.body || "SCOPE_INSUFFICIENT" in r.body -> "Phantom wasn't allowed to use Google Sheets. Sign in again and tick every box."
+            "SERVICE_DISABLED" in r.body || "accessNotConfigured" in r.body -> "The Google Sheets API is turned off in Phantom's Google Cloud project."
+            writing -> "This Google account can't edit the sheet."
+            else -> "This Google account can't open the sheet."
+        }
         404 -> "Google can't find this sheet. Check the link in Settings."
         429 -> "Google is limiting requests right now."
         else -> runCatching {

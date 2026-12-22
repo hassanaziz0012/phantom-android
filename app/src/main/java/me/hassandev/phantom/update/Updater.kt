@@ -200,13 +200,15 @@ class Updater(
                             // Mutable: the installer adds the status extras.
                             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
                         )
+                        // Before the commit: the installer's answer replaces this, and may come at once.
+                        notify("Phantom ${ready.version} is ready", "Confirm the install to finish updating.", null)
                         session.commit(callback.intentSender)
                     }
                 }
-                notify("Phantom ${ready.version} is ready", "Confirm the install to finish updating.", null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                cancelNotification()
                 _state.value = UpdateState.Failed("Couldn't start the install: ${e.message ?: "unknown error"}")
             }
         }

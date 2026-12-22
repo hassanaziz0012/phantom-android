@@ -10,9 +10,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.hassandev.phantom.data.PhantomRepository
 import me.hassandev.phantom.data.model.WrittenPost
 import me.hassandev.phantom.data.sheet.sameText
@@ -25,6 +27,9 @@ class PostEditorViewModel(private val postId: Long, private val repo: PhantomRep
         private set
     /** The post left the sheet while its text was being edited; saving adds the text as a new draft. */
     var gone by mutableStateOf(false)
+        private set
+    /** The text is in the edit queue: the screen can close. */
+    var saved by mutableStateOf(false)
         private set
     private var baseText by mutableStateOf("")
     private var closed = false
@@ -62,18 +67,26 @@ class PostEditorViewModel(private val postId: Long, private val repo: PhantomRep
     /** True when the text is safely in the edit queue. False if there was nothing to do, or the post has [gone]. */
     suspend fun save(): Boolean {
         if (!canSave || closed) return false
-        val text = field.text.toString()
-        if (isNew || gone) {
-            closed = true
-            repo.addDraft(text, platform)
-        } else {
-            val post = currentPost()
-            if (post == null) { gone = true; return false }
-            closed = true
-            repo.setPostText(post.copy(text = baseText), text)
+        // In the file first, then all or nothing: rotating the phone cancels the caller halfway.
+        keep()
+        closed = true
+        return withContext(NonCancellable) {
+            try {
+                val text = field.text.toString()
+                if (isNew || gone) {
+                    repo.addDraft(text, platform)
+                } else {
+                    val post = currentPost()
+                    if (post == null) { gone = true; return@withContext false }
+                    repo.setPostText(post.copy(text = baseText), text)
+                }
+                drafts.remove(postId)
+                saved = true
+                true
+            } finally {
+                if (!saved) closed = false
+            }
         }
-        drafts.remove(postId)
-        return true
     }
 
     fun discard() {

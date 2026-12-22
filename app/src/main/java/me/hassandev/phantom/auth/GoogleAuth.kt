@@ -65,8 +65,9 @@ class GoogleAuth(private val app: Context, private val settings: SettingsStore) 
 
     private suspend fun accept(result: AuthorizationResult) {
         if (result.accessToken == null) throw SignInException("Google didn't finish the sign-in. Try again.")
-        if (GoogleScopes.SHEETS !in result.grantedScopes) {
-            throw SignInException("Phantom needs access to Google Sheets. Sign in again and tick every box.")
+        // Tokens are asked for with every scope, so with one missing each sync would want another sign-in.
+        if (GoogleScopes.all.any { it !in result.grantedScopes }) {
+            throw SignInException("Phantom needs access to both Google Sheets and Google Drive. Sign in again and tick every box.")
         }
         @Suppress("DEPRECATION") // The only place the result names the account.
         val account = runCatching { result.toGoogleSignInAccount()?.account?.name }.getOrNull()

@@ -55,6 +55,12 @@ class HttpSheetsApiTest {
         suspend fun failure(code: Int, body: String = "") = try { api(HttpResponse(code, body)).info("id"); null } catch (e: SheetsHttpException) { e }!!
         assertTrue(failure(429).isTemporary && failure(503).isTemporary)
         assertFalse(failure(404).isTemporary || failure(400).isTemporary)
+        val refused = """{"error":{"code":403,"message":"The caller does not have permission","status":"PERMISSION_DENIED"}}"""
+        assertEquals("This Google account can't open the sheet.", failure(403, refused).message)
+        val write = try { api(HttpResponse(403, refused)).write("id", emptyList()); null } catch (e: SheetsHttpException) { e }
+        assertEquals("This Google account can't edit the sheet.", write!!.message)
+        assertTrue("tick every box" in failure(403, """{"error":{"message":"Request had insufficient authentication scopes."}}""").message!!)
+        assertTrue("turned off" in failure(403, """{"error":{"details":[{"reason":"SERVICE_DISABLED"}]}}""").message!!)
         assertEquals("Bad range", failure(400, """{"error":{"message":"Bad range"}}""").message)
     }
 }

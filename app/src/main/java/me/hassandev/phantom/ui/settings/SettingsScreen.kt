@@ -65,6 +65,7 @@ fun SettingsScreen(nav: Nav, repo: PhantomRepository) {
     val status by repo.syncStatus.collectAsStateWithLifecycle()
     val waiting by repo.pendingCount.collectAsStateWithLifecycle(0)
     val conflicts by repo.conflicts.collectAsStateWithLifecycle(emptyList())
+    val unsaved by container.drafts.all.collectAsStateWithLifecycle()
     val update by container.updater.state.collectAsStateWithLifecycle()
     val notify = rememberNotifyChoice(insist = true)
     var leaving by rememberSaveable { mutableStateOf<Leaving?>(null) }
@@ -103,15 +104,11 @@ fun SettingsScreen(nav: Nav, repo: PhantomRepository) {
     }
 
     leaving?.let { what ->
-        val unsent = waiting + conflicts.size
         AlertDialog(
             onDismissRequest = { leaving = null },
             title = { Text(if (what == Leaving.Sheet) "Use another sheet?" else "Sign out?") },
             text = {
-                Text(
-                    "The phone's copy of the sheet is removed. The sheet itself isn't touched." +
-                        when (unsent) { 0 -> ""; 1 -> " 1 edit that hasn't been sent will be lost."; else -> " $unsent edits that haven't been sent will be lost." },
-                )
+                Text(leavingText(waiting + conflicts.size, unsaved.size))
             },
             confirmButton = {
                 TextButton({
@@ -126,6 +123,16 @@ fun SettingsScreen(nav: Nav, repo: PhantomRepository) {
             dismissButton = { TextButton({ leaving = null }) { Text("Cancel") } },
         )
     }
+}
+
+/** What signing out or changing sheets does, naming everything that exists only on this phone. */
+internal fun leavingText(unsentEdits: Int, unsavedPosts: Int): String {
+    val lost = listOfNotNull(
+        when (unsentEdits) { 0 -> null; 1 -> "1 edit that hasn't been sent"; else -> "$unsentEdits edits that haven't been sent" },
+        when (unsavedPosts) { 0 -> null; 1 -> "1 post draft you haven't saved"; else -> "$unsavedPosts post drafts you haven't saved" },
+    )
+    val warning = if (lost.isEmpty()) "" else "\n\nThis will be lost: " + lost.joinToString(" and ") + "."
+    return "The phone's copy of the sheet is removed. The sheet itself isn't touched.$warning"
 }
 
 private class Row(val icon: ImageVector, val title: String, val text: String?, val checked: Boolean? = null, val onClick: () -> Unit)

@@ -21,6 +21,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import me.hassandev.phantom.data.PhantomRepository
 import me.hassandev.phantom.data.model.ShortClip
 
@@ -64,7 +66,7 @@ fun EditClipDialog(clip: ShortClip, onDismiss: () -> Unit, onSave: (seen: ShortC
     )
 }
 
-suspend fun PhantomRepository.saveClipTexts(seen: ShortClip, title: String, notes: String) {
+suspend fun PhantomRepository.saveClipTexts(seen: ShortClip, title: String, notes: String) = withContext(NonCancellable) {
     setShortTitle(seen, title)
     setShortNotes(seen, notes)
 }

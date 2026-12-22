@@ -68,7 +68,8 @@ import me.hassandev.phantom.ui.written.writtenGraph
 
 /** Navigation for screens, so they never touch the controller. Routes live in each feature's package. */
 class Nav(private val controller: NavHostController) {
-    fun back() { controller.popBackStack() }
+    /** Never closes the last screen: a double tap on a back arrow would leave the app blank. */
+    fun back() { if (controller.previousBackStackEntry != null) controller.popBackStack() }
     fun open(route: Any) = controller.navigate(route) { launchSingleTop = true }
     /** Switches to one of the bottom bar's destinations, keeping the state of the one it leaves. [restore] also brings back its own. */
     fun tab(route: Any, restore: Boolean = true) = controller.navigate(route) {

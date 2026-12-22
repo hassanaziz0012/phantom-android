@@ -8,6 +8,7 @@ import me.hassandev.phantom.data.model.ShortStatus
 import me.hassandev.phantom.data.model.byLabel
 import me.hassandev.phantom.data.sheet.CellWrite
 import me.hassandev.phantom.data.sheet.Cells
+import me.hassandev.phantom.data.sheet.SheetFormatException
 import me.hassandev.phantom.data.sheet.SheetRow
 import me.hassandev.phantom.data.sheet.SheetTable
 import me.hassandev.phantom.data.sheet.columnLetter
@@ -39,8 +40,14 @@ fun findRow(table: SheetTable, key: Cells, prefer: Cells = emptyMap()): SheetRow
         ?: matches.first()
 }
 
-/** Checks an edit against the sheet as it is now. Any mismatch stops the whole edit, so it's never half written. */
-fun planEdit(table: SheetTable, key: Cells, prefer: Cells, changes: List<CellChange>): EditPlan {
+/**
+ * Checks an edit against the sheet as it is now. Any mismatch stops the whole edit, so it's never half written.
+ * [retried]: an earlier try may have landed, so with duplicate rows one that already says so counts as done
+ * rather than writing the same to its twin.
+ */
+fun planEdit(table: SheetTable, key: Cells, prefer: Cells, changes: List<CellChange>, retried: Boolean = false): EditPlan {
+    fun landed(row: SheetRow) = key.all { (column, value) -> sameText(row.cells[column], value) } && changes.all { sameText(row.cells[it.column], it.new) }
+    if (retried && table.rows.any(::landed)) return EditPlan.AlreadyDone
     // An edit of the key itself may have landed on an earlier try whose answer got lost: then the row has the new key.
     val newKey = key + changes.filter { it.column in key }.associate { it.column to it.new }
     val row = findRow(table, key, prefer) ?: findRow(table, newKey, prefer) ?: return EditPlan.Conflict(ConflictReason.RowGone)
@@ -93,9 +100,12 @@ fun mergeChanges(first: List<CellChange>, later: List<CellChange>): List<CellCha
     return merged.values.filterNot { sameText(it.expected, it.new) }
 }
 
-/** A row to append, in the tab's column order. Null when one with the same key is already there (an earlier try got through). */
+/** A row to append, in the tab's column order. Null when one with the same key is already there (an earlier try got through). Never drops a value for want of a column. */
 fun planAppend(table: SheetTable, cells: Cells): List<String>? {
     val key = table.tab.keys
     if (table.rows.any { row -> key.all { sameText(row.cells[it], cells[it]) } }) return null
-    return table.headers.map { cells[it].orEmpty() }
+    cells.keys.firstOrNull { cells[it].orEmpty().isNotBlank() && table.columnIndex(it) == null }?.let {
+        throw SheetFormatException("The ${table.tab.title} tab has no \"$it\" column.")
+    }
+    return table.headers.mapIndexed { i, name -> if (table.columnIndex(name) == i) cells[name].orEmpty() else "" }
 }

@@ -75,7 +75,8 @@ fun PostEditorScreen(id: Long, nav: Nav, repo: PhantomRepository, drafts: DraftS
     val scope = rememberCoroutineScope()
     var leaving by rememberSaveable { mutableStateOf(false) }
     val close = { if (editor.dirty) leaving = true else nav.back() }
-    fun save() { scope.launch { if (editor.save()) nav.back() } }
+    fun save() { scope.launch { editor.save() } }
+    LaunchedEffect(editor.saved) { if (editor.saved) nav.back() }
 
     BackHandler(editor.dirty) { leaving = true }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { editor.keep() }

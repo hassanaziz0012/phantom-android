@@ -2,6 +2,7 @@
 
 package me.hassandev.phantom.ui.shorts
 
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -89,6 +90,8 @@ import me.hassandev.phantom.ui.shorts.video.ShortPlayer
 import me.hassandev.phantom.ui.shorts.video.ShortVideos
 import me.hassandev.phantom.ui.shorts.video.VideoProblem
 
+private const val DOUBLE_TAP_MS = 500L
+
 /** The line of Shorts being reviewed and the player, kept through a rotation. */
 class ReviewSession(videos: ShortVideos) : ViewModel() {
     val player = ShortPlayer(videos)
@@ -157,10 +160,10 @@ private fun TopRow(session: ReviewSession, count: Int, onBack: () -> Unit) {
         )
         if (moving) {
             IconButton(
-                { if (session.finished) session.finished = false else session.index-- },
+                { if (session.finished) session.finished = false else session.index = (session.index - 1).coerceAtLeast(0) },
                 enabled = session.finished || session.index > 0,
             ) { Icon(Icons.Filled.SkipPrevious, "Previous Short") }
-            IconButton({ session.index++ }, enabled = !session.finished && session.index < count - 1) { Icon(Icons.Filled.SkipNext, "Next Short") }
+            IconButton({ session.index = (session.index + 1).coerceAtMost(count - 1) }, enabled = !session.finished && session.index < count - 1) { Icon(Icons.Filled.SkipNext, "Next Short") }
         }
     }
 }
@@ -178,6 +181,9 @@ private fun Finished(reviewed: List<ShortClip>, onDone: () -> Unit) {
 private fun Review(clip: ShortClip, player: ShortPlayer, nextFile: String?, repo: PhantomRepository, onReview: (ShortReview) -> Unit) {
     val scope = rememberCoroutineScope()
     var editing by rememberSaveable(clip.id) { mutableStateOf(false) }
+    // The next Short takes this one's place at once: a double tap mustn't answer for it too.
+    val shownAt = remember(clip.id) { SystemClock.uptimeMillis() }
+    fun answer(review: ShortReview) { if (SystemClock.uptimeMillis() - shownAt >= DOUBLE_TAP_MS) onReview(review) }
 
     LifecycleStartEffect(player) {
         player.start()
@@ -200,7 +206,7 @@ private fun Review(clip: ShortClip, player: ShortPlayer, nextFile: String?, repo
         if (clip.canReview) ChoiceButtons(
             no = if (clip.isAlready(ShortReview.Reject)) "Rejected" else "Reject", canNo = !clip.isAlready(ShortReview.Reject),
             yes = if (clip.isAlready(ShortReview.Approve)) "Approved" else "Approve", canYes = !clip.isAlready(ShortReview.Approve),
-            onNo = { onReview(ShortReview.Reject) }, onYes = { onReview(ShortReview.Approve) },
+            onNo = { answer(ShortReview.Reject) }, onYes = { answer(ShortReview.Approve) },
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
         ) else Text(
             // It moved on while this was open.
@@ -289,8 +295,8 @@ private fun ProblemCard(problem: VideoProblem, player: ShortPlayer) {
     val signIn = rememberSignIn(onDone = player::retry)
     val (title, text) = when (problem) {
         VideoProblem.NotUploaded -> "Not in Drive yet" to "Run \"phantom shorts sync\" on the PC to upload it."
-        VideoProblem.Gone -> "Video not found" to "It was removed from Drive, or this Google account can't open it."
-        VideoProblem.NoAccess -> "No access" to "This Google account can't open the video in Drive."
+        VideoProblem.Gone -> "Video not found" to "It was removed from Drive, or Google doesn't let Phantom open it. If every Short says this, Phantom isn't allowed to read the ones uploaded from the PC."
+        VideoProblem.NoAccess -> "No access" to "Google Drive refused to open the video for Phantom."
         VideoProblem.SignIn -> "Sign in again" to (signIn.error ?: "Google needs you before it plays videos from Drive.")
         VideoProblem.Offline -> "No connection" to "This Short isn't saved on the phone."
         VideoProblem.Busy -> "Drive is busy" to "Try again in a moment."

@@ -1,5 +1,6 @@
 package me.hassandev.phantom.sync
 
+import android.util.Log
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,8 +64,15 @@ class SheetSync(
 
     /** Sends the waiting edits, then reads every tab. */
     suspend fun sync(): SyncReport = run { id ->
-        sendAll(id)
-        readAll(id)
+        // Edits Google won't take (a view-only sheet, say) mustn't leave the phone with an old copy as well.
+        val refused = try {
+            sendAll(id)
+            null
+        } catch (e: SheetsHttpException) {
+            if (e.isTemporary) throw e
+            e
+        }
+        readAll(id).also { if (refused != null) throw refused }
     }
 
     /** Only sends the waiting edits. */
@@ -101,6 +109,11 @@ class SheetSync(
         } catch (_: IOException) {
             finish("Couldn't reach Google. Showing the saved copy.")
             SyncReport(SyncResult.Retry)
+        } catch (e: Exception) {
+            // Runs each time the app opens: a crash here would lock the user out of their unsent edits.
+            Log.e("SheetSync", "Sync failed: ${e.javaClass.name}")
+            finish("Something went wrong while syncing. Showing the saved copy.")
+            SyncReport(SyncResult.Blocked)
         }
     }
 
@@ -108,11 +121,11 @@ class SheetSync(
         _status.update { it.copy(syncing = false, error = error, needsSignIn = needsSignIn) }
 
     private suspend fun sendAll(sheetId: String) {
-        queue.requeueInterrupted()
         while (true) {
-            val edit = queue.takeNext() ?: return
+            val taken = queue.takeNext() ?: return
+            val edit = taken.edit
             try {
-                send(sheetId, edit)
+                send(sheetId, edit, taken.retried)
             } catch (e: SheetsHttpException) {
                 // 400 is about this edit alone; anything else stops the queue with the edit still in it.
                 if (e.code != 400) throw e
@@ -124,14 +137,14 @@ class SheetSync(
     }
 
     /** Re-reads the tab, finds the row by key and checks it before writing. Row numbers never outlive this function. */
-    private suspend fun send(sheetId: String, edit: EditEntity) {
+    private suspend fun send(sheetId: String, edit: EditEntity, retried: Boolean) {
         val table = SheetTable.parse(edit.tab, api.read(sheetId, listOf(edit.tab.title)).getValue(edit.tab.title))
         if (edit.isNewRow) {
             planAppend(table, edit.changes.associate { it.column to it.new })?.let { api.append(sheetId, edit.tab.title, it) }
             queue.sent(edit)
             return
         }
-        when (val plan = planEdit(table, edit.key, edit.prefer, edit.changes)) {
+        when (val plan = planEdit(table, edit.key, edit.prefer, edit.changes, retried)) {
             is EditPlan.Write -> {
                 api.write(sheetId, plan.cells)
                 queue.sent(edit)
@@ -157,7 +170,7 @@ class SheetSync(
             }
             try {
                 // A tab without even headers is one phantom hasn't filled yet.
-                val news = store(tab, if (grid.isEmpty()) emptyList() else SheetTable.parse(tab, grid).rows.map { it.cells })
+                val news = store(tab, if (grid.isEmpty()) emptyList() else SheetTable.parse(tab, grid).requireStates().rows.map { it.cells })
                 if (first) continue
                 if (news.added.isNotEmpty()) added[tab] = news.added
                 if (tab == SheetTab.Shorts) rendered = news.rendered
