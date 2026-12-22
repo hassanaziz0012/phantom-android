@@ -1,0 +1,33 @@
+package me.hassandev.phantom.ui.written
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.rememberNavController
+import me.hassandev.phantom.data.PhantomRepository
+import me.hassandev.phantom.data.fake.FakePhantomRepository
+import me.hassandev.phantom.ui.Nav
+import me.hassandev.phantom.ui.components.EmptyState
+import me.hassandev.phantom.ui.components.ScreenScaffold
+import me.hassandev.phantom.ui.theme.PhantomTheme
+
+/** Placeholder: shows that the data arrives. */
+@Composable
+fun WrittenScreen(nav: Nav, repo: PhantomRepository) {
+    val items by repo.posts.collectAsStateWithLifecycle(emptyList())
+    ScreenScaffold(
+        "Written",
+        onRefresh = repo::refresh,
+    ) { padding ->
+        EmptyState(Icons.Outlined.EditNote, "Written", "${items.count { it.isDraft }} drafts", Modifier.padding(padding))
+    }
+}
+
+@Preview
+@Composable
+private fun WrittenPreview() = PhantomTheme { WrittenScreen(Nav(rememberNavController()), FakePhantomRepository()) }
