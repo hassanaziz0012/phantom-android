@@ -70,6 +70,7 @@ import me.hassandev.phantom.ui.components.ScreenScaffold
 import me.hassandev.phantom.ui.ideas.IdeasRoute
 import me.hassandev.phantom.ui.settings.SettingsRoute
 import me.hassandev.phantom.ui.settings.syncText
+import me.hassandev.phantom.ui.shorts.ReviewShortsRoute
 import me.hassandev.phantom.ui.shorts.ShortsRoute
 import me.hassandev.phantom.ui.theme.PhantomTheme
 import me.hassandev.phantom.ui.written.WrittenRoute
@@ -103,7 +104,7 @@ fun HomeScreen(nav: Nav, repo: PhantomRepository) {
             status.lastSyncAt == null -> EmptyState(Icons.Outlined.CloudOff, "Nothing here yet", "Your calendar appears after the first sync.", Modifier.padding(padding))
             else -> Home(
                 home, dated.filter { it.isUpcoming(now) }.take(NEXT_UP), now, status.tabProblems.values.toList(), notify, padding,
-                onReview = { nav.tab(it.route) },
+                onReview = { if (it == Review.Shorts) nav.open(ReviewShortsRoute()) else nav.tab(it.route) },
                 onCalendar = { nav.open(CalendarRoute) },
                 onItem = { openItem(context, nav, it) },
             )

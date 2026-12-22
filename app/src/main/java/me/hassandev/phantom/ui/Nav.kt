@@ -59,6 +59,7 @@ import me.hassandev.phantom.ui.projects.projectsGraph
 import me.hassandev.phantom.ui.settings.settingsGraph
 import me.hassandev.phantom.ui.setup.SetupScreen
 import me.hassandev.phantom.ui.shell.StatusBanner
+import me.hassandev.phantom.ui.shorts.ReviewShortsRoute
 import me.hassandev.phantom.ui.shorts.ShortsRoute
 import me.hassandev.phantom.ui.shorts.shortsGraph
 import me.hassandev.phantom.ui.update.UpdateSheet
@@ -129,6 +130,7 @@ private fun Shell(sharedText: MutableStateFlow<String?>, tapped: MutableStateFlo
         tapped.value = null
         // The tab itself, not whatever was last open in it.
         nav.tab(if (kind == NewItemKind.Ideas) IdeasRoute else ShortsRoute, restore = false)
+        if (kind == NewItemKind.Shorts) nav.open(ReviewShortsRoute())
     }
 
     Scaffold(
