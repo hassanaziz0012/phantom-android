@@ -12,7 +12,7 @@ Reviews the content calendar sheet of the `phantom` CLI. Read `docs/SPEC.md` fir
 - `PhantomApp.kt`: `AppContainer`, reached as `context.container`.
 - `data/PhantomRepository.kt`: the only thing screens read and write. `EditBuilder` turns its writes into cell changes, `SheetRepository` is the real one, `data/fake/` has the fake one and the sample sheet.
 - `data/model/`: typed rows, tab and column names. `data/sheet/`: Sheets REST client, header-based parsing. `data/edit/`: `EditRules` (row matching, conflicts, merging; pure) and `EditQueue`. `data/db/`: Room.
-- `sync/`: `SheetSync` is the only code that reads or writes the sheet; workers.
+- `sync/`: `SheetSync` is the only code that reads or writes the sheet; workers; `NewItems` turns a background sync into notifications.
 - `auth/`: Google sign-in and tokens. `update/`: GitHub releases and the installer.
 - `ui/shorts/video/`: plays Shorts from Drive. `DriveHttp` alone adds the token, and only for Google's API host; `ShortVideos` owns the 200 MB cache (keyed by file ID and MD5, since a re-render keeps the ID).
 - `ui/written/`: `DraftStore` keeps text typed but not saved, in a file; `Markdown.kt` renders posts, `data/model/PlainText.kt` strips them for posting.

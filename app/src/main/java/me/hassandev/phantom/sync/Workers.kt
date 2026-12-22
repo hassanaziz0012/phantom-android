@@ -39,15 +39,17 @@ class SendEditsWorker(context: Context, params: WorkerParameters) : CoroutineWor
 /** Keeps the phone's copy of the sheet fresh in the background. */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val report = applicationContext.container.sheetSync.sync()
-        // Notifications for new items hook in here: report.added has the new rows' ids by tab.
+        val container = applicationContext.container
+        val report = container.sheetSync.sync()
+        container.newItems.afterSync(report)
         return if (report.result == SyncResult.Retry) Result.retry() else Result.success()
     }
 
     companion object {
         fun schedule(context: Context) {
-            val work = PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS).setConstraints(online).build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork("sync", ExistingPeriodicWorkPolicy.KEEP, work)
+            val work = PeriodicWorkRequestBuilder<SyncWorker>(3, TimeUnit.HOURS).setConstraints(online).build()
+            // Update, not keep: installed copies should follow a change made here. It doesn't restart the clock.
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork("sync", ExistingPeriodicWorkPolicy.UPDATE, work)
         }
     }
 }

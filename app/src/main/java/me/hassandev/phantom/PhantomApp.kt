@@ -16,6 +16,7 @@ import me.hassandev.phantom.data.fake.SampleSheetsApi
 import me.hassandev.phantom.data.sheet.CellWrite
 import me.hassandev.phantom.data.sheet.HttpSheetsApi
 import me.hassandev.phantom.data.sheet.SheetsApi
+import me.hassandev.phantom.sync.NewItems
 import me.hassandev.phantom.sync.SendEditsWorker
 import me.hassandev.phantom.sync.SheetSync
 import me.hassandev.phantom.sync.SyncWorker
@@ -33,6 +34,7 @@ class PhantomApp : Application() {
         super.onCreate()
         Updater.createChannel(this)
         container = AppContainer(this)
+        container.newItems.createChannels()
         SyncWorker.schedule(this)
         // A debug build has another package name, so it can't install the releases.
         if (!BuildConfig.DEBUG) UpdateWorker.schedule(this)
@@ -60,6 +62,10 @@ class AppContainer(private val app: Application) {
     /** Post text typed but not saved yet. */
     val drafts by lazy { DraftStore(File(app.filesDir, "unsaved-posts.json")) }
 
+    /** Whether the app is on screen. */
+    @Volatile private var isOpen = false
+    val newItems = NewItems(app, settings, repository, appIsOpen = { isOpen })
+
     /** Forgets the account, the sheet and everything stored from it, including unsent edits. */
     suspend fun signOut() {
         auth.signOut()
@@ -74,9 +80,13 @@ class AppContainer(private val app: Application) {
     }
 
     fun onForeground() {
+        isOpen = true
+        newItems.clear()
         scope.launch { if (settings.get().isSetUp) repository.refresh() }
         if (!BuildConfig.DEBUG) updater.checkOnOpen()
     }
+
+    fun onBackground() { isOpen = false }
 }
 
 /** Debug builds can use a made-up sheet (Setup > Use sample data); real use goes to Google. */
