@@ -60,6 +60,7 @@ import me.hassandev.phantom.ui.components.ScreenScaffold
 import me.hassandev.phantom.ui.components.SectionHeader
 import me.hassandev.phantom.ui.components.StatusChip
 import me.hassandev.phantom.ui.components.VideoThumbnail
+import me.hassandev.phantom.ui.shorts.ClipRoute
 import me.hassandev.phantom.ui.theme.PhantomTheme
 
 /** One project, view only. */
@@ -72,13 +73,13 @@ fun ProjectScreen(id: Long, nav: Nav, repo: PhantomRepository) {
         when {
             projects == null -> Unit
             project == null -> EmptyState(Icons.Outlined.VideoLibrary, "Project not found", "It isn't in the sheet any more.", Modifier.padding(padding))
-            else -> Details(project, remember(project, clips) { shortsOf(project, clips) }, padding)
+            else -> Details(project, remember(project, clips) { shortsOf(project, clips) }, padding) { nav.open(ClipRoute(it.id)) }
         }
     }
 }
 
 @Composable
-private fun Details(project: Project, shorts: Map<String, List<ShortClip>>, padding: PaddingValues) = LazyColumn(
+private fun Details(project: Project, shorts: Map<String, List<ShortClip>>, padding: PaddingValues, onClip: (ShortClip) -> Unit) = LazyColumn(
     Modifier.fillMaxSize(),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 24.dp),
     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -114,6 +115,7 @@ private fun Details(project: Project, shorts: Map<String, List<ShortClip>>, padd
     val all = shorts.flatMap { (status, clips) -> clips.map { status to it } }
     itemsIndexed(all, key = { _, it -> "short ${it.second.id}" }) { i, (status, clip) ->
         SegmentedListItem(
+            onClick = { onClip(clip) },
             shapes = ListItemDefaults.segmentedShapes(i, all.size),
             colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             supportingContent = { Text(status) },
