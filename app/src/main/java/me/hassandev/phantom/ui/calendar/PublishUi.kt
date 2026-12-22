@@ -36,7 +36,7 @@ import java.time.temporal.TemporalAccessor
 import java.util.Locale
 import kotlinx.coroutines.delay
 import me.hassandev.phantom.ui.Nav
-import me.hassandev.phantom.ui.projects.ProjectsRoute
+import me.hassandev.phantom.ui.projects.ProjectRoute
 import me.hassandev.phantom.ui.shorts.ClipRoute
 
 /** The phone's time, kept current each minute and on return, so "today" and the time zone never go stale. */
@@ -70,10 +70,10 @@ fun dayText(date: LocalDate, today: LocalDate): String = when (date) {
     else -> date.localized("EEEMMMd")
 }
 
-/** Opens the video or Short itself. Without a link yet, a Short opens its details and a video the Projects tab. */
+/** Opens the video or Short itself, or its details when it has no link yet. */
 fun openItem(context: Context, nav: Nav, item: PublishItem) {
     val opened = item.url != null && runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, item.url.toUri())) }.isSuccess
-    if (!opened) if (item.kind == PublishKind.Video) nav.tab(ProjectsRoute) else nav.open(ClipRoute(item.rowId))
+    if (!opened) nav.open(if (item.kind == PublishKind.Video) ProjectRoute(item.rowId) else ClipRoute(item.rowId))
 }
 
 /** One video or Short. [day] is left out where the date already stands beside it. */
