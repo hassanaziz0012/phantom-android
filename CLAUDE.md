@@ -14,6 +14,7 @@ Reviews the content calendar sheet of the `phantom` CLI. Read `docs/SPEC.md` fir
 - `data/model/`: typed rows, tab and column names. `data/sheet/`: Sheets REST client, header-based parsing. `data/edit/`: `EditRules` (row matching, conflicts, merging; pure) and `EditQueue`. `data/db/`: Room.
 - `sync/`: `SheetSync` is the only code that reads or writes the sheet; workers.
 - `auth/`: Google sign-in and tokens. `update/`: GitHub releases and the installer.
+- `ui/shorts/video/`: plays Shorts from Drive. `DriveHttp` alone adds the token, and only for Google's API host; `ShortVideos` owns the 200 MB cache (keyed by file ID and MD5, since a re-render keeps the ID).
 - `ui/<feature>/`: one package per destination. `<Feature>Graph.kt` holds its routes; add detail screens there, not in `ui/Nav.kt`. `ui/components/`: shared pieces. `ui/shell/`: status banner and conflict sheet, shown on every tab.
 
 ## Rules

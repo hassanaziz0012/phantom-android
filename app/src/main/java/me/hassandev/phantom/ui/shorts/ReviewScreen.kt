@@ -288,7 +288,7 @@ private fun SeekRow(player: ShortPlayer) {
 private fun ProblemCard(problem: VideoProblem, player: ShortPlayer) {
     val signIn = rememberSignIn(onDone = player::retry)
     val (title, text) = when (problem) {
-        VideoProblem.NotUploaded -> "Not in Drive yet" to "phantom uploads it on the next \"phantom shorts sync\"."
+        VideoProblem.NotUploaded -> "Not in Drive yet" to "Run \"phantom shorts sync\" on the PC to upload it."
         VideoProblem.Gone -> "Video not found" to "It was removed from Drive, or this Google account can't open it."
         VideoProblem.NoAccess -> "No access" to "This Google account can't open the video in Drive."
         VideoProblem.SignIn -> "Sign in again" to (signIn.error ?: "Google needs you before it plays videos from Drive.")

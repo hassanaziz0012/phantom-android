@@ -167,19 +167,21 @@ fun ShortsScreen(nav: Nav, repo: PhantomRepository) {
 private fun JobSwitch(job: Job, toPick: Int, toApprove: Int, modifier: Modifier, onChange: (Job) -> Unit) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         Job.entries.forEachIndexed { i, entry ->
+            val count = when (entry) { Job.Pick -> toPick; Job.Approve -> toApprove; Job.Browse -> 0 }
+            val label = entry.name + if (count > 0) " $count" else ""
             ToggleButton(
                 checked = entry == job,
                 onCheckedChange = { onChange(entry) },
-                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                // Room by length, so large text still fits.
+                modifier = Modifier.weight(label.length + 3f).semantics { role = Role.RadioButton },
                 shapes = when (i) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     Job.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
             ) {
-                val count = when (entry) { Job.Pick -> toPick; Job.Approve -> toApprove; Job.Browse -> 0 }
-                Text(entry.name + if (count > 0) " $count" else "", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

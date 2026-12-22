@@ -71,7 +71,7 @@ fun ClipScreen(nav: Nav, repo: PhantomRepository, id: Long) {
     val clip = clips?.firstOrNull { it.id == id }
 
     ScreenScaffold(
-        clip?.let { projectTitle(it.project, projects) } ?: "Clip",
+        "Clip",
         onBack = nav::back,
         actions = { if (clip != null) IconButton({ editing = true }) { Icon(Icons.Outlined.Edit, "Edit title and notes") } },
     ) { padding ->
@@ -79,7 +79,7 @@ fun ClipScreen(nav: Nav, repo: PhantomRepository, id: Long) {
             clips == null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator() }
             clip == null -> EmptyState(Icons.Outlined.SearchOff, "Clip not found", "It isn't in the sheet any more.", Modifier.padding(padding))
             else -> Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-                Details(clip, Modifier.weight(1f)) { nav.open(ReviewShortsRoute(clip.id)) }
+                Details(clip, projectTitle(clip.project, projects), Modifier.weight(1f)) { nav.open(ReviewShortsRoute(clip.id)) }
                 if (clip.status.isBlank() || clip.stage == ShortStatus.Candidate) DecideBar(clip) { decision ->
                     scope.launch { picks.decide(repo, clip, decision) }
                     nav.back()
@@ -94,10 +94,11 @@ fun ClipScreen(nav: Nav, repo: PhantomRepository, id: Long) {
 }
 
 @Composable
-private fun Details(clip: ShortClip, modifier: Modifier, onWatch: () -> Unit) {
+private fun Details(clip: ShortClip, video: String, modifier: Modifier, onWatch: () -> Unit) {
     val context = LocalContext.current
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(video, style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary)
             Text(clip.displayTitle, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmallEmphasized)
             if (clip.title.isNotBlank() && clip.hookLine.isNotBlank()) {
                 Text(clip.hookLine, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
