@@ -34,7 +34,12 @@ data class RowEntity(
     val cells: Cells,
 )
 
-enum class EditState { Queued, Sending, Conflict }
+enum class EditState {
+    Queued,
+    /** Being sent, or left that way by a dead process or a lost connection. It may be in the sheet already, so it's never changed any more. */
+    Sending,
+    Conflict,
+}
 
 /** An edit waiting to be sent, or stopped by a conflict. Sent in [id] order, then deleted. */
 @Entity(tableName = "edits", indices = [Index("rowId")])
@@ -89,8 +94,7 @@ interface EditDao {
     @Query("SELECT * FROM edits ORDER BY id") suspend fun all(): List<EditEntity>
     @Query("SELECT * FROM edits WHERE id = :id") suspend fun get(id: Long): EditEntity?
     @Query("SELECT * FROM edits WHERE rowId = :rowId ORDER BY id") suspend fun forRow(rowId: Long): List<EditEntity>
-    @Query("SELECT * FROM edits WHERE state = 'Queued' ORDER BY id LIMIT 1") suspend fun nextQueued(): EditEntity?
-    @Query("UPDATE edits SET state = 'Queued' WHERE state = 'Sending'") suspend fun requeueInterrupted()
+    @Query("SELECT * FROM edits WHERE state != 'Conflict' ORDER BY id LIMIT 1") suspend fun nextToSend(): EditEntity?
     @Insert suspend fun insert(edit: EditEntity): Long
     @Update suspend fun update(edit: EditEntity)
     @Query("DELETE FROM edits WHERE id = :id") suspend fun delete(id: Long)

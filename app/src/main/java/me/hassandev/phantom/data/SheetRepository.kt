@@ -2,6 +2,7 @@ package me.hassandev.phantom.data
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import me.hassandev.phantom.data.db.AppDatabase
 import me.hassandev.phantom.data.db.EditEntity
 import me.hassandev.phantom.data.db.EditState
@@ -56,17 +58,18 @@ class SheetRepository(
 
     override suspend fun refresh() { sync.sync() }
 
-    override suspend fun edit(tab: SheetTab, rowId: Long, key: Cells, prefer: Cells, label: String, changes: List<CellChange>) {
+    // Not cancellable: closing a screen right after a tap must not take the edit with it.
+    override suspend fun edit(tab: SheetTab, rowId: Long, key: Cells, prefer: Cells, label: String, changes: List<CellChange>) = withContext(NonCancellable) {
         queue.add(tab, rowId, key, prefer, label, changes)
         scheduleSend()
     }
 
-    override suspend fun append(tab: SheetTab, cells: Cells, label: String) {
+    override suspend fun append(tab: SheetTab, cells: Cells, label: String) = withContext(NonCancellable) {
         queue.addNewRow(tab, cells, label)
         scheduleSend()
     }
 
-    override suspend fun resolveConflict(conflict: EditConflict, keepMine: Boolean) {
+    override suspend fun resolveConflict(conflict: EditConflict, keepMine: Boolean) = withContext(NonCancellable) {
         queue.resolve(conflict.editId, keepMine)
         if (keepMine) scheduleSend()
     }

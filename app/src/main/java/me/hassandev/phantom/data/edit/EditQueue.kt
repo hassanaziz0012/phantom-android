@@ -58,13 +58,16 @@ class EditQueue(private val db: AppDatabase, private val now: () -> Long = Syste
         db.edits().insert(EditEntity(tab = tab, rowId = 0, key = cells.keyFor(tab), changes = changes, label = label, createdAt = now()))
     }
 
-    /** Takes the oldest waiting edit, marking it as being sent. */
-    suspend fun takeNext(): EditEntity? = db.transaction {
-        db.edits().nextQueued()?.copy(state = EditState.Sending)?.also { db.edits().update(it) }
-    }
+    /** An edit to send. [retried] when an earlier try was cut off, so it may be in the sheet already. */
+    class Taken(val edit: EditEntity, val retried: Boolean)
 
-    /** Puts edits left mid-send by a dead process or a lost connection back in line; sending them again is safe. */
-    suspend fun requeueInterrupted() = db.edits().requeueInterrupted()
+    /** Takes the oldest waiting edit, marking it as being sent. */
+    suspend fun takeNext(): Taken? = db.transaction {
+        val next = db.edits().nextToSend() ?: return@transaction null
+        val edit = next.copy(state = EditState.Sending)
+        if (next != edit) db.edits().update(edit)
+        Taken(edit, retried = next.state == EditState.Sending)
+    }
 
     /** [edit] is in the sheet: the cache takes over from it, and later edits of the row follow its new key. */
     suspend fun sent(edit: EditEntity): Unit = db.transaction {

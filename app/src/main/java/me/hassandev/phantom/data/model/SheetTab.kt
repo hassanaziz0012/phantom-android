@@ -1,12 +1,15 @@
 package me.hassandev.phantom.data.model
 
-/** The tabs of the content calendar. [keys] are the columns that identify a row, since row numbers move. */
-enum class SheetTab(val title: String, val keys: List<String>) {
-    YouTube("YouTube", listOf(Col.PROJECT)),
-    Ideas("Ideas", listOf(Col.IDEA, Col.SOURCE)),
+/**
+ * The tabs of the content calendar. [keys] are the columns that identify a row, since row numbers move.
+ * [states] say what still waits for the user: without them everything would look undecided.
+ */
+enum class SheetTab(val title: String, val keys: List<String>, val states: List<String> = emptyList()) {
+    YouTube("YouTube", listOf(Col.PROJECT), listOf(Col.STATUS)),
+    Ideas("Ideas", listOf(Col.IDEA, Col.SOURCE), listOf(Col.DECISION)),
     IdeasArchive("Ideas Archive", listOf(Col.IDEA, Col.SOURCE)),
-    Written("Written", listOf(Col.POST, Col.PLATFORM)),
-    Shorts("Short Videos", listOf(Col.PROJECT, Col.CLIP_ID)),
+    Written("Written", listOf(Col.POST, Col.PLATFORM), listOf(Col.STATUS)),
+    Shorts("Short Videos", listOf(Col.PROJECT, Col.CLIP_ID), listOf(Col.DECISION, Col.STATUS)),
 }
 
 /** Column headers, exactly as row 1 of the tabs spells them. */

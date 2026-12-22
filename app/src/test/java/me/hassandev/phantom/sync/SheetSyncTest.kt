@@ -26,6 +26,9 @@ import me.hassandev.phantom.data.model.SheetTab
 import me.hassandev.phantom.data.model.ShortReview
 import me.hassandev.phantom.data.sheet.AuthRequiredException
 import me.hassandev.phantom.data.sheet.SheetsHttpException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -236,6 +239,54 @@ class SheetSyncTest {
         val report = sync.sync()
         assertEquals(listOf(idea("Fresh").id), report.added[SheetTab.Ideas])
         assertEquals(before, idea(chair).id)
+    }
+
+    @Test fun aRenamedDecisionColumnDoesntMakeEverythingUndecided() = runBlocking<Unit> {
+        val before = repo.ideas.first()
+        sheet.tabs.getValue("Ideas")[0].let { it[it.indexOf(Col.DECISION)] = "Verdict" }
+        sync.sync()
+        assertEquals(before, repo.ideas.first())
+        assertTrue("Decision" in repo.syncStatus.first { it.tabProblems.isNotEmpty() }.tabProblems.getValue(SheetTab.Ideas))
+    }
+
+    @Test fun undoingAWriteWhoseAnswerGotLostStillReachesTheSheet() = runBlocking<Unit> {
+        repo.decideIdea(idea(chair), IdeaDecision.Yes)
+        // It lands, then the connection drops before the answer, and the next try can't even read.
+        sheet.beforeCall = { if (it == "write") { val t = sheet.tabs.getValue("Ideas"); val row = t.first { r -> r[0] == chair }; val c = t[0].indexOf(Col.DECISION); while (row.size <= c) row += ""; row[c] = "Yes"; throw IOException() } }
+        sync.sendEdits()
+        sheet.beforeCall = { throw IOException() }
+        sync.sendEdits()
+        repo.decideIdea(idea(chair), null)
+        sheet.beforeCall = {}
+        sync.sync()
+        assertEquals("", decision(chair))
+        assertEquals(0, repo.conflicts.first().size + pending())
+    }
+
+    @Test fun aViewOnlySheetStillRefreshes() = runBlocking<Unit> {
+        repo.decideIdea(idea(chair), IdeaDecision.Yes)
+        sheet.tabs.getValue("Ideas").add(1, mutableListOf("Fresh", "s"))
+        sheet.beforeCall = { if (it == "write") throw SheetsHttpException(403, "View only") }
+        assertEquals(SyncResult.Blocked, sync.sync().result)
+        idea("Fresh")
+        assertEquals("View only", repo.syncStatus.first { it.error != null }.error)
+        assertEquals(1, pending())
+    }
+
+    @Test fun anUnexpectedErrorDoesntCrashOrLoseEdits() = runBlocking<Unit> {
+        repo.decideIdea(idea(chair), IdeaDecision.Yes)
+        sheet.beforeCall = { error("bug") }
+        repo.refresh()
+        assertTrue(repo.syncStatus.first { it.error != null }.error!!.startsWith("Something went wrong"))
+        assertEquals(1, pending())
+    }
+
+    @Test fun closingAScreenRightAfterATapKeepsTheEdit() = runBlocking<Unit> {
+        val target = idea(chair)
+        val screen = CoroutineScope(Job() + Dispatchers.Unconfined)
+        screen.launch { repo.decideIdea(target, IdeaDecision.Yes) }
+        screen.cancel()
+        assertEquals(1, withTimeout(5_000) { repo.pendingCount.first { it > 0 } })
     }
 
     @Test fun aMissingTabKeepsItsOldCopy() = runBlocking<Unit> {

@@ -10,10 +10,12 @@ import me.hassandev.phantom.data.edit.planEdit
 import me.hassandev.phantom.data.model.Col
 import me.hassandev.phantom.data.model.SheetTab
 import me.hassandev.phantom.data.sheet.CellWrite
+import me.hassandev.phantom.data.sheet.SheetFormatException
 import me.hassandev.phantom.data.sheet.SheetTable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -77,6 +79,21 @@ class EditRulesTest {
     @Test fun aMissingColumnIsRefused() {
         val table = SheetTable.parse(SheetTab.Ideas, listOf(listOf("Idea", "Source", "Decision"), listOf("mine", "s")))
         assertEquals(ConflictReason.Refused, (planEdit(table, key("mine"), emptyMap(), listOf(CellChange(Col.REASON, "", "x"))) as EditPlan.Conflict).reason)
+    }
+
+    @Test fun aRetryWithDuplicatesDoesntAlsoWriteToTheTwin() {
+        val table = ideas(listOf("mine", "s", "Yes"), listOf("mine", "s", ""))
+        val undecided = mapOf(Col.DECISION to "")
+        assertEquals(EditPlan.AlreadyDone, planEdit(table, key("mine"), undecided, listOf(yes), retried = true))
+        // A first try is about the undecided one.
+        assertEquals("'Ideas'!C3", (planEdit(table, key("mine"), undecided, listOf(yes)) as EditPlan.Write).cells.single().range)
+    }
+
+    @Test fun aNewRowNeverLosesAValueToAMissingColumn() {
+        val table = SheetTable.parse(SheetTab.Written, listOf(listOf("Post", "Platform", "State")))
+        assertThrows(SheetFormatException::class.java) { planAppend(table, mapOf(Col.POST to "a", Col.PLATFORM to "X", Col.STATUS to "Draft")) }
+        val twice = SheetTable.parse(SheetTab.Written, listOf(listOf("Post", "Platform", "Status", "status")))
+        assertEquals(listOf("a", "X", "Draft", ""), planAppend(twice, mapOf(Col.POST to "a", Col.PLATFORM to "X", Col.STATUS to "Draft")))
     }
 
     @Test fun merging() {
