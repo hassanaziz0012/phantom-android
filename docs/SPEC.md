@@ -36,5 +36,5 @@ YouTube stages: New, Scripted, Added Thumbnail, Recorded, Reviewed, Ready to Sch
 
 ## Working here
 - Low-RAM machine: run Gradle only as `flock ~/.cache/phantom-android-gradle.lock ./gradlew ...`. Never run an emulator; test on the Pixel 9 over adb.
-- Model for conventions, updater, release and CI: `~/Desktop/programming/stronger`.
+- Model for conventions, updater, release and CI: `~/Desktop/programming/android/stronger`.
 - No Claude links, model names or attribution lines in commits, PRs or files.
