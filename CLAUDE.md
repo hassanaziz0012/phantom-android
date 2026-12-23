@@ -6,6 +6,7 @@ Reviews the content calendar sheet of the `phantom` CLI. Read `docs/SPEC.md` fir
 - Gradle only through the lock (low-RAM machine): `flock ~/.cache/phantom-android-gradle.lock ./gradlew testDebugUnitTest assembleDebug`
 - On the phone: `adb -s SERIAL install -r app/build/outputs/apk/debug/app-debug.apk`. The debug app is `me.hassandev.phantom.debug`; Setup > "Use sample data" runs it on a made-up sheet through the real queue and cache. Never use an emulator.
 - The phone is in daily use, so test off its screen: `scrcpy --no-window --no-audio --no-control --new-display=1080x2424/420 --record=FILE`, then `am start --display ID`, `screencap -d`, `input -d ID tap`. Don't use `uiautomator dump`: it reads whatever the user has open. The display goes black when idle; restart it.
+- A PNG of any screen on the sample sheet, without a phone: `scripts/screenshot.sh --help`.
 - Release, only when the user asks: `scripts/release.sh --publish --bump minor --notes "..."`, or the Release workflow's button. `--help` lists the options.
 
 ## Map (`app/src/main/java/me/hassandev/phantom`)

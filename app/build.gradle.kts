@@ -111,6 +111,10 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.kotlinx.coroutines.test)
+    // scripts/screenshot.sh
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.roborazzi)
 }
 
 // Robolectric downloads its android-all jar from Maven Central, which rate-limits cloud IPs (429).

@@ -26,7 +26,8 @@ import me.hassandev.phantom.ui.written.DraftStore
 import me.hassandev.phantom.update.UpdateWorker
 import me.hassandev.phantom.update.Updater
 
-class PhantomApp : Application() {
+/** Open for the screenshot test, which prepares WorkManager first. */
+open class PhantomApp : Application() {
     lateinit var container: AppContainer
         private set
 
